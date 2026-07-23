@@ -159,7 +159,9 @@ impl MlKemPrivate {
             )),
         };
         let x25519 = if hybrid_tag != 0 {
-            Some(X25519PrivateKey::from_bytes(x_bytes.try_into().map_err(bad)?))
+            Some(X25519PrivateKey::from_bytes(
+                x_bytes.try_into().map_err(bad)?,
+            ))
         } else {
             None
         };

@@ -171,7 +171,11 @@ impl PrivateKey {
             AnyPrivateKey::MlDsa65(k) => PrivateKey::MlDsa65(k),
             AnyPrivateKey::MlDsa87(k) => PrivateKey::MlDsa87(k),
             AnyPrivateKey::SlhDsa(k) => PrivateKey::SlhDsa(k),
-            _ => return Err(BottleError::UnsupportedKey("key type unsupported by bottlers")),
+            _ => {
+                return Err(BottleError::UnsupportedKey(
+                    "key type unsupported by bottlers",
+                ));
+            }
         })
     }
 }
