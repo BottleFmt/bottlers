@@ -16,14 +16,6 @@ use crate::key::PrivateKey;
 use crate::opener::Opener;
 use crate::pkix;
 
-fn now_unix() -> i64 {
-    use std::time::{SystemTime, UNIX_EPOCH};
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs() as i64)
-        .unwrap_or(0)
-}
-
 /// A key listed inside an [`IDCard`], with its purposes and validity.
 #[derive(Clone, Debug)]
 pub struct SubKey {
@@ -108,9 +100,16 @@ pub struct IDCard {
 impl IDCard {
     /// Creates a new IDCard for `key`'s public key, with the primary key listed
     /// as a "sign" subkey.
-    pub fn new(key: &PrivateKey) -> Result<Self> {
+    ///
+    /// `now` is the issuance time in Unix seconds, supplied by the caller so the
+    /// crate stays free of any ambient system clock (mirroring how time is
+    /// injected in purecrypto's x509 and in [`Membership::new`]). This keeps the
+    /// crate usable on targets without a system clock, such as
+    /// `wasm32-unknown-unknown`.
+    ///
+    /// [`Membership::new`]: crate::membership::Membership::new
+    pub fn new(key: &PrivateKey, now: i64) -> Result<Self> {
         let pkix = key.public_pkix()?;
-        let now = now_unix();
         Ok(IDCard {
             self_key: pkix.clone(),
             issued: now,
@@ -152,7 +151,11 @@ impl IDCard {
     }
 
     /// Sets the purposes of a key (creating a subkey entry if needed).
-    pub fn set_key_purposes(&mut self, pkix: Vec<u8>, purposes: &[&str]) {
+    ///
+    /// `now` is the issuance time in Unix seconds, used only when a new subkey
+    /// entry is created; see [`IDCard::new`] for why time is injected rather
+    /// than read from a system clock.
+    pub fn set_key_purposes(&mut self, pkix: Vec<u8>, purposes: &[&str], now: i64) {
         let mut sorted: Vec<String> = purposes.iter().map(|p| p.to_string()).collect();
         sorted.sort();
         if let Some(sub) = self.subkeys.iter_mut().find(|s| s.key == pkix) {
@@ -160,7 +163,7 @@ impl IDCard {
         } else {
             self.subkeys.push(SubKey {
                 key: pkix,
-                issued: now_unix(),
+                issued: now,
                 expires: None,
                 purposes: sorted,
             });

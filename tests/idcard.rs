@@ -68,8 +68,8 @@ fn idcard_vectors_roundtrip_and_verify() {
 #[test]
 fn idcard_sign_and_verify_roundtrip() {
     let key = PrivateKey::Ecdsa(EcdsaPrivateKey::generate(&mut OsRng));
-    let mut card = IDCard::new(&key).unwrap();
-    card.set_key_purposes(card.self_key.clone(), &["sign", "decrypt"]);
+    let mut card = IDCard::new(&key, 1_700_000_000).unwrap();
+    card.set_key_purposes(card.self_key.clone(), &["sign", "decrypt"], 1_700_000_000);
 
     let signed = card.sign(&key).unwrap();
     let parsed = IDCard::from_signed(&signed).expect("verify own signature");
