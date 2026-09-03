@@ -74,9 +74,7 @@ pub(crate) fn try_parse(
 /// Signs `msg` with a PQ signing key (empty context), returning `None` for
 /// non-PQ keys.
 pub(crate) fn sign(key: &PrivateKey, msg: &[u8]) -> Option<Result<Vec<u8>>> {
-    fn wrap<T: AsRef<[u8]>, E: core::fmt::Debug>(
-        r: core::result::Result<T, E>,
-    ) -> Result<Vec<u8>> {
+    fn wrap<T: AsRef<[u8]>, E: core::fmt::Debug>(r: core::result::Result<T, E>) -> Result<Vec<u8>> {
         r.map(|s| s.as_ref().to_vec())
             .map_err(|e| BottleError::Crypto(format!("PQ sign: {e:?}")))
     }
