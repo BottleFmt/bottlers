@@ -7,7 +7,7 @@
 //! - Ed25519: pure (no pre-hash)
 
 use purecrypto::hash::Sha256;
-use purecrypto::x509::{AnyPublicKey, oid};
+use purecrypto::x509::{AnyPublicKey, SignatureAlgorithmIdentifier, oid};
 
 use crate::error::{BottleError, Result};
 use crate::key::{PrivateKey, PublicKey};
@@ -39,14 +39,13 @@ pub fn verify(pubkey: &PublicKey, msg: &[u8], sig: &[u8]) -> Result<()> {
     if let Some(res) = crate::pqsig::verify(pubkey, msg, sig) {
         return res;
     }
-    let result = match pubkey {
-        PublicKey::Rsa(k) => AnyPublicKey::Rsa(k.clone()).verify(oid::SHA256_WITH_RSA, msg, sig),
-        PublicKey::Ecdsa(k) => {
-            AnyPublicKey::Ecdsa(k.clone()).verify(oid::ECDSA_WITH_SHA256, msg, sig)
-        }
-        PublicKey::Ed25519(k) => AnyPublicKey::Ed25519(*k).verify(oid::ID_ED25519, msg, sig),
+    let (key, alg) = match pubkey {
+        PublicKey::Rsa(k) => (AnyPublicKey::Rsa(k.clone()), oid::SHA256_WITH_RSA),
+        PublicKey::Ecdsa(k) => (AnyPublicKey::Ecdsa(k.clone()), oid::ECDSA_WITH_SHA256),
+        PublicKey::Ed25519(k) => (AnyPublicKey::Ed25519(*k), oid::ID_ED25519),
         _ => return Err(BottleError::UnsupportedKey("key cannot verify")),
     };
+    let result = key.verify(&SignatureAlgorithmIdentifier::from_oid(alg), msg, sig);
     result.map_err(|_| BottleError::VerifyFailed)
 }
 
