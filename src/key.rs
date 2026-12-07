@@ -1,6 +1,6 @@
 //! Key abstraction over the purecrypto primitives.
 //!
-//! purecrypto exposes per-algorithm key types and an [`AnyPublicKey`] SPKI
+//! purecrypto exposes per-algorithm key types and an [`AnyPublicKey`](purecrypto::x509::AnyPublicKey) SPKI
 //! codec, but no unified private-key type. bottlers defines its own
 //! [`PublicKey`] / [`PrivateKey`] enums mirroring gobottle's interface-based
 //! dispatch (sign / decrypt / ECDH).
@@ -15,6 +15,8 @@ use purecrypto::mldsa::{
 use purecrypto::rsa::{BoxedRsaPrivateKey, BoxedRsaPublicKey};
 use purecrypto::slhdsa;
 use purecrypto::x509::{AnyPrivateKey, Pkcs8ReadOptions};
+
+use std::sync::Arc;
 
 use crate::error::{BottleError, Result};
 use crate::mlkem::{MlKemPrivate, MlKemPublic};
@@ -43,8 +45,50 @@ pub enum PublicKey {
     SlhDsa(slhdsa::PublicKey),
 }
 
+/// A private key held outside this process — in a TPM, HSM, secure element or
+/// remote signer — that bottlers drives through this trait instead of holding
+/// the secret itself.
+///
+/// The semantics match the in-process variants, so a device key is a drop-in
+/// replacement for the key it stands for:
+///
+/// - [`sign`](Self::sign) takes the **full message** and applies the
+///   algorithm's own hashing, returning the bottle signature bytes — for a
+///   P-256 key, an ASN.1 DER ECDSA signature over SHA-256 of `msg` (exactly
+///   what [`crate::sign::sign`] produces for [`PrivateKey::Ecdsa`]).
+/// - [`ecdh`](Self::ecdh) returns the raw ECDH shared secret with `peer` (for
+///   P-256, the 32-byte X coordinate of the shared point), which bottlers then
+///   hashes into the envelope key just like it does for an in-memory key.
+///
+/// Wrap one in [`PrivateKey::External`]. A device key cannot be exported, so
+/// [`Keychain::serialize`](crate::Keychain::serialize) refuses keychains that
+/// hold one.
+pub trait ExternalKey: Send + Sync {
+    /// The matching public key.
+    fn public(&self) -> PublicKey;
+
+    /// Whether this key can produce bottle signatures.
+    fn can_sign(&self) -> bool;
+
+    /// Whether this key can decrypt (act as an ECDH recipient).
+    fn can_decrypt(&self) -> bool;
+
+    /// Signs the full message `msg`, applying the algorithm's hashing.
+    fn sign(&self, msg: &[u8]) -> Result<Vec<u8>> {
+        let _ = msg;
+        Err(BottleError::UnsupportedKey("external key cannot sign"))
+    }
+
+    /// Computes the raw ECDH shared secret with `peer`.
+    fn ecdh(&self, peer: &PublicKey) -> Result<Vec<u8>> {
+        let _ = peer;
+        Err(BottleError::UnsupportedKey("external key cannot decrypt"))
+    }
+}
+
 /// A private key understood by bottlers.
 #[allow(clippy::large_enum_variant)]
+#[non_exhaustive]
 pub enum PrivateKey {
     /// An RSA private key.
     Rsa(BoxedRsaPrivateKey),
@@ -64,6 +108,8 @@ pub enum PrivateKey {
     MlDsa87(MlDsa87PrivateKey),
     /// An SLH-DSA private key.
     SlhDsa(slhdsa::PrivateKey),
+    /// A key held outside this process (TPM, HSM, …); see [`ExternalKey`].
+    External(Arc<dyn ExternalKey>),
 }
 
 impl PublicKey {
@@ -100,12 +146,43 @@ impl PrivateKey {
             PrivateKey::MlDsa65(k) => PublicKey::MlDsa65(k.public_key()),
             PrivateKey::MlDsa87(k) => PublicKey::MlDsa87(k.public_key()),
             PrivateKey::SlhDsa(k) => PublicKey::SlhDsa(k.public_key()),
+            PrivateKey::External(k) => k.public(),
         }
     }
 
     /// Returns true if this key can produce bottle signatures.
-    pub(crate) fn can_sign(&self) -> bool {
-        !matches!(self, PrivateKey::X25519(_) | PrivateKey::MlKem(_))
+    pub fn can_sign(&self) -> bool {
+        match self {
+            PrivateKey::X25519(_) | PrivateKey::MlKem(_) => false,
+            PrivateKey::External(k) => k.can_sign(),
+            _ => true,
+        }
+    }
+
+    /// Returns true if this key can decrypt bottles addressed to it.
+    pub fn can_decrypt(&self) -> bool {
+        match self {
+            PrivateKey::Rsa(_)
+            | PrivateKey::Ecdsa(_)
+            | PrivateKey::Ed25519(_)
+            | PrivateKey::X25519(_)
+            | PrivateKey::MlKem(_) => true,
+            PrivateKey::External(k) => k.can_decrypt(),
+            _ => false,
+        }
+    }
+
+    /// Returns a second handle to the same key. In-process keys are
+    /// duplicated by round-tripping their secret material; an
+    /// [`External`](Self::External) key shares its device handle.
+    pub fn try_clone(&self) -> Result<Self> {
+        if let PrivateKey::External(k) = self {
+            return Ok(PrivateKey::External(k.clone()));
+        }
+        let (kind, mut data) = self.to_entry()?;
+        let res = PrivateKey::from_entry(kind, &data);
+        crate::memclr::mem_clr(&mut data);
+        res
     }
 
     /// Returns the PKIX/DER SubjectPublicKeyInfo of the matching public key.
@@ -133,6 +210,11 @@ impl PrivateKey {
             PrivateKey::MlDsa87(k) => (ENTRY_PKCS8, k.to_pkcs8_der()),
             PrivateKey::SlhDsa(k) => (ENTRY_PKCS8, k.to_pkcs8_der()),
             PrivateKey::MlKem(k) => (ENTRY_MLKEM, k.to_key_bytes()),
+            PrivateKey::External(_) => {
+                return Err(BottleError::UnsupportedKey(
+                    "an external (device) key cannot be serialized",
+                ));
+            }
         })
     }
 

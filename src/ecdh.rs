@@ -87,6 +87,13 @@ pub fn decrypt(data: &[u8], recipient: &PrivateKey) -> Result<Vec<u8>> {
             ecdh.diffie_hellman(&eph)
                 .map_err(|e| BottleError::Crypto(format!("ECDH: {e:?}")))?
         }
+        (PrivateKey::External(k), _) if k.can_decrypt() => {
+            let mut z = k.ecdh(&eph_pub)?;
+            let res = <[u8; 32]>::try_from(z.as_slice())
+                .map_err(|_| BottleError::Crypto("external ECDH secret is not 32 bytes".into()));
+            crate::memclr::mem_clr(&mut z);
+            res?
+        }
         (PrivateKey::X25519(sk), PublicKey::X25519(eph_u)) => sk
             .diffie_hellman(eph_u)
             .map_err(|e| BottleError::Crypto(format!("X25519: {e:?}")))?,

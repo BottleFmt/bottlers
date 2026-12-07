@@ -28,6 +28,7 @@ pub fn sign(key: &PrivateKey, msg: &[u8]) -> Result<Vec<u8>> {
             Ok(sig.to_der())
         }
         PrivateKey::Ed25519(k) => Ok(k.sign(msg).to_bytes().to_vec()),
+        PrivateKey::External(k) if k.can_sign() => k.sign(msg),
         // X25519 cannot sign; ML-DSA / SLH-DSA were handled above.
         _ => Err(BottleError::UnsupportedKey("key cannot sign")),
     }

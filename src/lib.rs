@@ -37,7 +37,7 @@ pub mod sign;
 pub use bottle::{Bottle, HeaderValue, MessageFormat, MessageRecipient, MessageSignature};
 pub use error::{BottleError, Result};
 pub use idcard::{IDCard, SubKey};
-pub use key::{PrivateKey, PublicKey};
+pub use key::{ExternalKey, PrivateKey, PublicKey};
 pub use keychain::Keychain;
 pub use membership::Membership;
 pub use opener::{OpenResult, Opener};
