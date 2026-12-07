@@ -4,6 +4,7 @@ use core::fmt;
 
 /// Errors returned by bottle operations.
 #[derive(Debug)]
+#[non_exhaustive]
 pub enum BottleError {
     /// No key in the keychain could open the bottle.
     NoAppropriateKey,

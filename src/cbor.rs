@@ -10,14 +10,14 @@ use crate::error::{BottleError, Result};
 use ciborium::value::Value;
 
 /// Encodes a single CBOR [`Value`] to bytes.
-pub fn to_vec(value: &Value) -> Result<Vec<u8>> {
+pub(crate) fn to_vec(value: &Value) -> Result<Vec<u8>> {
     let mut buf = Vec::new();
     ciborium::ser::into_writer(value, &mut buf).map_err(|e| BottleError::Cbor(format!("{e:?}")))?;
     Ok(buf)
 }
 
 /// Decodes a single CBOR [`Value`] from bytes, rejecting trailing data.
-pub fn from_slice(data: &[u8]) -> Result<Value> {
+pub(crate) fn from_slice(data: &[u8]) -> Result<Value> {
     let mut reader = data;
     let v: Value =
         ciborium::de::from_reader(&mut reader).map_err(|e| BottleError::Cbor(format!("{e:?}")))?;
@@ -26,7 +26,7 @@ pub fn from_slice(data: &[u8]) -> Result<Value> {
 
 /// Sorts the entries of a CBOR map into canonical (length-first) key order, in
 /// place. Sorting is stable on the encoded key bytes.
-pub fn canonical_sort(entries: &mut [(Value, Value)]) {
+pub(crate) fn canonical_sort(entries: &mut [(Value, Value)]) {
     entries.sort_by(|a, b| {
         let ka = to_vec(&a.0).unwrap_or_default();
         let kb = to_vec(&b.0).unwrap_or_default();
@@ -35,7 +35,7 @@ pub fn canonical_sort(entries: &mut [(Value, Value)]) {
 }
 
 /// Builds a canonically-ordered CBOR map [`Value`] from the given entries.
-pub fn canonical_map(mut entries: Vec<(Value, Value)>) -> Value {
+pub(crate) fn canonical_map(mut entries: Vec<(Value, Value)>) -> Value {
     canonical_sort(&mut entries);
     Value::Map(entries)
 }
@@ -44,7 +44,7 @@ pub fn canonical_map(mut entries: Vec<(Value, Value)>) -> Value {
 
 /// Extracts a byte string, accepting both definite byte strings and (for
 /// robustness) text strings.
-pub fn as_bytes(v: &Value) -> Result<Vec<u8>> {
+pub(crate) fn as_bytes(v: &Value) -> Result<Vec<u8>> {
     match v {
         Value::Bytes(b) => Ok(b.clone()),
         Value::Text(t) => Ok(t.as_bytes().to_vec()),
@@ -53,7 +53,7 @@ pub fn as_bytes(v: &Value) -> Result<Vec<u8>> {
 }
 
 /// Extracts a signed integer.
-pub fn as_i64(v: &Value) -> Result<i64> {
+pub(crate) fn as_i64(v: &Value) -> Result<i64> {
     match v {
         Value::Integer(i) => i128::from(*i)
             .try_into()
@@ -63,7 +63,7 @@ pub fn as_i64(v: &Value) -> Result<i64> {
 }
 
 /// Returns the array elements of a CBOR array value.
-pub fn as_array(v: &Value) -> Result<&Vec<Value>> {
+pub(crate) fn as_array(v: &Value) -> Result<&Vec<Value>> {
     match v {
         Value::Array(a) => Ok(a),
         _ => Err(BottleError::Malformed("expected array".into())),

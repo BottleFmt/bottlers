@@ -8,31 +8,59 @@
 //! This crate aims for byte-exact wire compatibility with the reference Go
 //! implementation (`gobottle`) and the other BottleFmt libraries.
 //!
+//! # Stability
+//!
+//! The public API is meant to grow in minor releases without breaking callers:
+//!
+//! - The data types ([`Bottle`], [`MessageRecipient`], [`MessageSignature`],
+//!   [`IDCard`], [`SubKey`], [`Membership`], [`OpenResult`]) are
+//!   `#[non_exhaustive]`: their fields can be read and modified, but they are
+//!   built through their constructors (or decoders), so new fields may appear.
+//! - [`PublicKey`], [`PrivateKey`], [`BottleError`], [`MessageFormat`] and
+//!   [`mlkem::MlKemVariant`] are `#[non_exhaustive]`: new algorithms, errors
+//!   and formats may be added, so `match` on them needs a wildcard arm.
+//! - [`ExternalKey`] may gain methods, always with a default implementation.
+//! - All public types are `Send + Sync`, and key holders are also
+//!   `UnwindSafe + RefUnwindSafe`; `tests/api.rs` checks both.
+//!
+//! **Public dependencies.** [`purecrypto`] key types appear in [`PublicKey`]
+//! and [`PrivateKey`], and [`HeaderValue`] is [`ciborium`]'s `Value`, so a
+//! breaking upgrade of either is a breaking release of bottlers. Both are
+//! re-exported so you can name the exact versions in use.
+//!
 //! [Bottle]: https://github.com/BottleFmt
 
 #![forbid(unsafe_code)]
 
-pub mod aead;
+mod aead;
 pub mod bottle;
 pub mod cbor;
-pub mod ecdh;
-pub mod ed_convert;
+mod ecdh;
+mod ed_convert;
 pub mod error;
 pub mod hash;
 pub mod idcard;
-pub mod json;
+mod json;
 pub mod key;
 pub mod keychain;
 pub mod membership;
-pub mod memclr;
+mod memclr;
 pub mod mlkem;
 pub mod opener;
 pub mod pkix;
-pub mod pqkey;
-pub mod pqsig;
-pub mod seal;
+mod pqkey;
+mod pqsig;
+mod seal;
 pub mod short;
 pub mod sign;
+
+/// The [`purecrypto`] version bottlers is built on; its key types appear in
+/// [`PublicKey`] and [`PrivateKey`].
+pub use purecrypto;
+
+/// The [`ciborium`] version bottlers is built on; [`HeaderValue`] is its
+/// `Value` type.
+pub use ciborium;
 
 pub use bottle::{Bottle, HeaderValue, MessageFormat, MessageRecipient, MessageSignature};
 pub use error::{BottleError, Result};

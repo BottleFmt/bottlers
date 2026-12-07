@@ -15,6 +15,7 @@ pub struct Opener {
 
 /// The result of opening a bottle: the verified signatures and the chain of
 /// bottle layers traversed (outermost first).
+#[non_exhaustive]
 pub struct OpenResult {
     /// Number of decryptions performed.
     pub decryption: usize,

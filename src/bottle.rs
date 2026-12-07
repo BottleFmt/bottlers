@@ -23,6 +23,7 @@ pub type HeaderValue = Value;
 
 /// The format of a [`Bottle`]'s message payload.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum MessageFormat {
     /// The message is the raw payload.
     ClearText,
@@ -61,6 +62,7 @@ impl MessageFormat {
 
 /// A recipient able to decrypt an encrypted [`Bottle`].
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct MessageRecipient {
     /// Recipient type tag (always 0 for now).
     pub typ: i64,
@@ -96,6 +98,7 @@ impl MessageRecipient {
 
 /// A signature attached to a [`Bottle`].
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct MessageSignature {
     /// Signature type tag (always 0 for now).
     pub typ: i64,
@@ -131,6 +134,7 @@ impl MessageSignature {
 
 /// A signed, optionally-encrypted message container.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct Bottle {
     /// Extra header values; not signed/encrypted unless the bottle is bottled up.
     pub header: BTreeMap<String, HeaderValue>,

@@ -105,18 +105,30 @@ fn membership_sign_and_verify() {
     m.verify(None).expect("membership verifies");
 
     // It survives being embedded in an IDCard's groups and re-decoded.
-    let card = bottlers::IDCard {
-        self_key: group_pkix.clone(),
-        issued: 0,
-        subkeys: vec![],
-        revoke: None,
-        groups: Some(vec![m.clone()]),
-        meta: None,
-    };
+    let mut card = IDCard::new(&group, 0).unwrap();
+    assert_eq!(card.self_key, group_pkix);
+    card.groups = Some(vec![m.clone()]);
     let reparsed = bottlers::IDCard::from_cbor(&card.to_cbor().unwrap()).unwrap();
     reparsed.groups.unwrap()[0]
         .verify(None)
         .expect("re-decoded membership verifies");
+
+    // A standalone record round-trips too.
+    let alone = Membership::from_cbor(&m.to_cbor().unwrap()).unwrap();
+    assert_eq!(alone.status, "valid");
+    alone.verify(None).expect("standalone membership verifies");
+
+    // Subkeys can be built and listed on a card.
+    let mut sub = bottlers::SubKey::new(subject.public_pkix().unwrap(), 5);
+    sub.add_purpose(&["sign"]);
+    card.subkeys.push(sub);
+    let reparsed = IDCard::from_cbor(&card.to_cbor().unwrap()).unwrap();
+    assert!(
+        reparsed
+            .subkeys
+            .iter()
+            .any(|s| s.issued == 5 && s.has_purpose("sign"))
+    );
 
     // Tampering breaks verification.
     let mut tampered = m.clone();

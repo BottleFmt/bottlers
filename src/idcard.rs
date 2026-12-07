@@ -18,6 +18,7 @@ use crate::pkix;
 
 /// A key listed inside an [`IDCard`], with its purposes and validity.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct SubKey {
     /// The subkey's public key, PKIX/DER encoded.
     pub key: Vec<u8>,
@@ -30,6 +31,17 @@ pub struct SubKey {
 }
 
 impl SubKey {
+    /// Creates a subkey entry for the PKIX/DER public key `key`, issued at
+    /// `issued` (Unix seconds), with no expiry and no purposes yet.
+    pub fn new(key: Vec<u8>, issued: i64) -> Self {
+        SubKey {
+            key,
+            issued,
+            expires: None,
+            purposes: Vec::new(),
+        }
+    }
+
     /// Returns true if the subkey lists the given purpose.
     pub fn has_purpose(&self, purpose: &str) -> bool {
         self.purposes.iter().any(|p| p == purpose)
@@ -82,6 +94,7 @@ impl SubKey {
 
 /// A cryptographic identity for a primary key.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct IDCard {
     /// The owner's primary public key, PKIX/DER encoded (field 1).
     pub self_key: Vec<u8>,

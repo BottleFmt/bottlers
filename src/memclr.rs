@@ -19,26 +19,3 @@ fn unsafe_write_zero(b: &mut u8) {
     *b = 0;
     compiler_fence(Ordering::SeqCst);
 }
-
-/// A guard that zeroes a heap buffer when dropped.
-pub struct Zeroizing(pub Vec<u8>);
-
-impl Drop for Zeroizing {
-    fn drop(&mut self) {
-        mem_clr(&mut self.0);
-    }
-}
-
-impl core::ops::Deref for Zeroizing {
-    type Target = [u8];
-    fn deref(&self) -> &[u8] {
-        &self.0
-    }
-}
-
-impl Zeroizing {
-    /// Wraps the given vector so it will be zeroed on drop.
-    pub fn new(v: Vec<u8>) -> Self {
-        Zeroizing(v)
-    }
-}

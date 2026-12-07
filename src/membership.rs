@@ -13,6 +13,7 @@ use crate::key::PrivateKey;
 
 /// A membership of a subject in a group.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct Membership {
     /// The subject (member) primary key; cleared once stored on an IDCard.
     pub subject: Option<Vec<u8>>,
@@ -82,6 +83,18 @@ impl Membership {
     /// The canonical bytes that are signed/verified (signature field nulled).
     pub fn signature_bytes(&self) -> Result<Vec<u8>> {
         cbor::to_vec(&cbor::canonical_map(self.entries(false)))
+    }
+
+    /// Encodes the membership record on its own as CBOR (the form gobottle
+    /// distributes membership updates in).
+    pub fn to_cbor(&self) -> Result<Vec<u8>> {
+        cbor::to_vec(&self.to_value())
+    }
+
+    /// Decodes a standalone CBOR membership record. The signature is not
+    /// checked; call [`verify`](Self::verify).
+    pub fn from_cbor(data: &[u8]) -> Result<Self> {
+        Self::from_value(&cbor::from_slice(data)?)
     }
 
     pub(crate) fn from_value(v: &Value) -> Result<Self> {

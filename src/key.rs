@@ -16,6 +16,7 @@ use purecrypto::rsa::{BoxedRsaPrivateKey, BoxedRsaPublicKey};
 use purecrypto::slhdsa;
 use purecrypto::x509::{AnyPrivateKey, Pkcs8ReadOptions};
 
+use std::panic::{RefUnwindSafe, UnwindSafe};
 use std::sync::Arc;
 
 use crate::error::{BottleError, Result};
@@ -24,6 +25,7 @@ use crate::mlkem::{MlKemPrivate, MlKemPublic};
 /// A public key understood by bottlers.
 #[derive(Clone)]
 #[allow(clippy::large_enum_variant)]
+#[non_exhaustive]
 pub enum PublicKey {
     /// An RSA public key.
     Rsa(BoxedRsaPublicKey),
@@ -63,7 +65,12 @@ pub enum PublicKey {
 /// Wrap one in [`PrivateKey::External`]. A device key cannot be exported, so
 /// [`Keychain::serialize`](crate::Keychain::serialize) refuses keychains that
 /// hold one.
-pub trait ExternalKey: Send + Sync {
+///
+/// Implementors must be `Send + Sync + UnwindSafe + RefUnwindSafe` (any handle
+/// guarded by a `Mutex` or atomics qualifies), so that [`PrivateKey`],
+/// [`Keychain`](crate::Keychain) and [`Opener`](crate::Opener) keep those
+/// auto traits. New methods will only ever be added with a default.
+pub trait ExternalKey: Send + Sync + UnwindSafe + RefUnwindSafe {
     /// The matching public key.
     fn public(&self) -> PublicKey;
 

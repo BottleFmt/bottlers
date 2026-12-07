@@ -24,6 +24,7 @@ use crate::pkix;
 
 /// ML-KEM parameter set.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[non_exhaustive]
 pub enum MlKemVariant {
     /// ML-KEM-768.
     V768,
@@ -174,7 +175,7 @@ impl MlKemPrivate {
 }
 
 /// Encrypts the content key for an ML-KEM recipient.
-pub fn encrypt(data: &[u8], remote: &MlKemPublic) -> Result<Vec<u8>> {
+pub(crate) fn encrypt(data: &[u8], remote: &MlKemPublic) -> Result<Vec<u8>> {
     if remote.is_hybrid() {
         hybrid_encrypt(data, remote)
     } else {
@@ -235,7 +236,7 @@ fn hybrid_encrypt(data: &[u8], remote: &MlKemPublic) -> Result<Vec<u8>> {
 }
 
 /// Decrypts an ML-KEM envelope with the recipient private key.
-pub fn decrypt(data: &[u8], priv_key: &MlKemPrivate) -> Result<Vec<u8>> {
+pub(crate) fn decrypt(data: &[u8], priv_key: &MlKemPrivate) -> Result<Vec<u8>> {
     if data.is_empty() {
         return Err(BottleError::Malformed("empty ML-KEM message".into()));
     }
@@ -321,7 +322,7 @@ const OID_COMPOSITE_1024_X25519: &[u64] = &[1, 3, 6, 1, 4, 1, 60545, 1, 1, 2];
 
 /// Marshals an ML-KEM public key to PKIX/DER (pure or composite hybrid),
 /// matching gobottle's encoding.
-pub fn marshal_spki(key: &MlKemPublic) -> Result<Vec<u8>> {
+pub(crate) fn marshal_spki(key: &MlKemPublic) -> Result<Vec<u8>> {
     use purecrypto::der::{encode_bit_string, encode_sequence, oid_tlv};
     if let Some(x) = &key.x25519 {
         let oid = match key.variant {
@@ -349,7 +350,7 @@ pub fn marshal_spki(key: &MlKemPublic) -> Result<Vec<u8>> {
 
 /// Attempts to parse an ML-KEM public key from an SPKI's algorithm OID and the
 /// raw BIT STRING contents. Returns `Ok(None)` if not an ML-KEM OID.
-pub fn try_parse(alg_oid: &[u64], key_bytes: &[u8]) -> Result<Option<MlKemPublic>> {
+pub(crate) fn try_parse(alg_oid: &[u64], key_bytes: &[u8]) -> Result<Option<MlKemPublic>> {
     let (variant, hybrid) = if alg_oid == OID_MLKEM_768 {
         (MlKemVariant::V768, false)
     } else if alg_oid == OID_MLKEM_1024 {
